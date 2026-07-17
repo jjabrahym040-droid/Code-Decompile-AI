@@ -1,21 +1,17 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Settings, Eye, EyeOff, CheckCircle2, AlertCircle, ExternalLink, Save, Shield, Cpu, Globe } from 'lucide-react';
+import { X, Settings, Eye, EyeOff, CheckCircle2, AlertCircle, ExternalLink, Save, Shield, Globe, Cpu } from 'lucide-react';
 
 const STORAGE_KEY = 'apk_ai_config';
 
 export interface AppConfig {
-  appetizeUrl: string;
-  stripePk: string;
-  stripeSk: string;
+  appetizeToken: string;
   openaiKey: string;
   customEndpoint: string;
 }
 
 export const defaultConfig: AppConfig = {
-  appetizeUrl: '',
-  stripePk: '',
-  stripeSk: '',
+  appetizeToken: '',
   openaiKey: '',
   customEndpoint: '',
 };
@@ -28,20 +24,13 @@ export function loadConfig(): AppConfig {
   return defaultConfig;
 }
 
-const validators: Record<keyof AppConfig, ((v: string) => boolean) | null> = {
-  appetizeUrl: (v) => !v || /^https?:\/\/.+/.test(v),
-  stripePk: (v) => !v || /^pk_(test|live)_[a-zA-Z0-9]{20,}$/.test(v),
-  stripeSk: (v) => !v || /^sk_(test|live)_[a-zA-Z0-9]{20,}$/.test(v),
-  openaiKey: (v) => !v || /^sk-proj-[a-zA-Z0-9\-_]{20,}$/.test(v),
-  customEndpoint: (v) => !v || /^https?:\/\/.+/.test(v),
-};
+export function saveConfig(cfg: AppConfig) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+}
 
-const helpText: Partial<Record<keyof AppConfig, string>> = {
-  stripePk: 'Format: pk_test_... or pk_live_...',
-  stripeSk: 'Format: sk_test_... or sk_live_...',
-  openaiKey: 'Format: sk-proj-...',
-  customEndpoint: 'Your backend URL for APK processing pipelines.',
-  appetizeUrl: 'Paste the embed URL from your Appetize.io dashboard after uploading your APK.',
+const validators: Partial<Record<keyof AppConfig, (v: string) => boolean>> = {
+  openaiKey: (v) => !v || /^sk-/.test(v),
+  customEndpoint: (v) => !v || /^https?:\/\/.+/.test(v),
 };
 
 interface SecretFieldProps {
@@ -49,12 +38,13 @@ interface SecretFieldProps {
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
-  validator?: ((v: string) => boolean) | null;
+  validator?: (v: string) => boolean;
   help?: string;
   isUrl?: boolean;
+  mono?: boolean;
 }
 
-function SecretField({ label, value, onChange, placeholder, validator, help, isUrl }: SecretFieldProps) {
+function SecretField({ label, value, onChange, placeholder, validator, help, isUrl, mono }: SecretFieldProps) {
   const [show, setShow] = useState(false);
   const [touched, setTouched] = useState(false);
 
@@ -67,14 +57,15 @@ function SecretField({ label, value, onChange, placeholder, validator, help, isU
       <label className="text-xs font-semibold text-white/60 tracking-wide">{label}</label>
       <div className="relative">
         <input
-          type={isUrl ? 'text' : show ? 'text' : 'password'}
+          type={isUrl ? 'url' : show ? 'text' : 'password'}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onBlur={() => setTouched(true)}
           placeholder={placeholder}
           spellCheck={false}
           autoComplete="off"
-          className={`w-full bg-white/[0.04] border rounded-xl px-3.5 py-2.5 text-sm font-mono text-white outline-none transition-all placeholder:text-white/15
+          className={`w-full bg-white/[0.04] border rounded-xl px-3.5 py-2.5 text-sm text-white outline-none transition-all placeholder:text-white/15
+            ${mono ? 'font-mono' : ''}
             ${showError ? 'border-red-500/50 focus:border-red-400/60 focus:shadow-[0_0_0_2px_rgba(239,68,68,0.1)]' :
               showSuccess ? 'border-emerald-500/40 focus:border-emerald-400/60 focus:shadow-[0_0_0_2px_rgba(16,185,129,0.08)]' :
               'border-white/8 focus:border-primary/50 focus:shadow-[0_0_0_2px_rgba(124,58,237,0.1)]'}
@@ -107,9 +98,10 @@ function SecretField({ label, value, onChange, placeholder, validator, help, isU
 interface Props {
   isOpen: boolean;
   onClose: () => void;
+  onSaved?: () => void;
 }
 
-export default function ApiConfigPanel({ isOpen, onClose }: Props) {
+export default function ApiConfigPanel({ isOpen, onClose, onSaved }: Props) {
   const [config, setConfig] = useState<AppConfig>(defaultConfig);
   const [saved, setSaved] = useState(false);
 
@@ -118,9 +110,10 @@ export default function ApiConfigPanel({ isOpen, onClose }: Props) {
   }, [isOpen]);
 
   const handleSave = () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+    saveConfig(config);
     setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+    onSaved?.();
+    setTimeout(() => { setSaved(false); onClose(); }, 1200);
   };
 
   const update = (key: keyof AppConfig) => (value: string) =>
@@ -130,7 +123,6 @@ export default function ApiConfigPanel({ isOpen, onClose }: Props) {
     <AnimatePresence>
       {isOpen && (
         <>
-          {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -140,7 +132,6 @@ export default function ApiConfigPanel({ isOpen, onClose }: Props) {
             className="fixed inset-0 bg-black/70 backdrop-blur-[2px] z-40"
           />
 
-          {/* Slide-over panel */}
           <motion.aside
             initial={{ x: '100%', opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
@@ -152,7 +143,7 @@ export default function ApiConfigPanel({ isOpen, onClose }: Props) {
             <div className="h-14 border-b border-white/[0.07] flex items-center justify-between px-5 flex-shrink-0 bg-black/30">
               <div className="flex items-center gap-2.5">
                 <Settings className="w-4 h-4 text-primary" />
-                <span className="text-sm font-semibold text-white">Server &amp; API Gateway Configuration</span>
+                <span className="text-sm font-semibold text-white">API Gateway Configuration</span>
               </div>
               <button
                 onClick={onClose}
@@ -162,7 +153,6 @@ export default function ApiConfigPanel({ isOpen, onClose }: Props) {
               </button>
             </div>
 
-            {/* Scrollable content */}
             <div className="flex-1 overflow-y-auto">
               <div className="p-5 space-y-7">
 
@@ -171,54 +161,38 @@ export default function ApiConfigPanel({ isOpen, onClose }: Props) {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Cpu className="w-3.5 h-3.5 text-neon-blue" />
-                      <h3 className="text-[11px] font-bold text-white/40 uppercase tracking-widest">Appetize.io Emulator</h3>
+                      <h3 className="text-[11px] font-bold text-white/40 uppercase tracking-widest">Appetize.io Cloud Emulator</h3>
                     </div>
                     <a
-                      href="https://appetize.io"
+                      href="https://appetize.io/account"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-[11px] text-primary/60 hover:text-primary flex items-center gap-1 transition-colors"
                     >
-                      Open dashboard <ExternalLink className="w-3 h-3" />
+                      Get token <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-white/60 tracking-wide">Embed URL</label>
-                    <input
-                      type="text"
-                      value={config.appetizeUrl}
-                      onChange={(e) => update('appetizeUrl')(e.target.value)}
-                      placeholder="https://appetize.io/embed/[your-app-key]"
-                      spellCheck={false}
-                      className="w-full bg-white/[0.04] border border-white/8 focus:border-primary/50 focus:shadow-[0_0_0_2px_rgba(124,58,237,0.1)] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white outline-none transition-all placeholder:text-white/15"
-                    />
-                    <p className="text-[11px] text-white/25 leading-relaxed">{helpText.appetizeUrl}</p>
-                  </div>
-                </section>
 
-                <div className="h-px bg-white/[0.05]" />
-
-                {/* Stripe */}
-                <section className="space-y-4">
-                  <div className="flex items-center gap-2">
-                    <Shield className="w-3.5 h-3.5 text-neon-purple" />
-                    <h3 className="text-[11px] font-bold text-white/40 uppercase tracking-widest">Stripe Payments</h3>
+                  {/* Explainer */}
+                  <div className="rounded-xl bg-neon-blue/[0.05] border border-neon-blue/20 p-3.5 space-y-1">
+                    <p className="text-[11px] text-white/60 leading-relaxed font-medium">
+                      To render and test your actual APK inside this browser, we use Appetize.io's cloud devices.
+                    </p>
+                    <p className="text-[11px] text-white/35 leading-relaxed">
+                      Your API token is used to upload the APK to Appetize and launch a real virtual Android instance. Find it at{' '}
+                      <a href="https://appetize.io/account" target="_blank" rel="noopener noreferrer" className="text-neon-blue/70 hover:text-neon-blue underline-offset-2 hover:underline">
+                        appetize.io/account
+                      </a>.
+                    </p>
                   </div>
+
                   <SecretField
-                    label="Publishable Key"
-                    value={config.stripePk}
-                    onChange={update('stripePk')}
-                    placeholder="pk_live_..."
-                    validator={validators.stripePk}
-                    help={helpText.stripePk}
-                  />
-                  <SecretField
-                    label="Secret Key"
-                    value={config.stripeSk}
-                    onChange={update('stripeSk')}
-                    placeholder="sk_live_..."
-                    validator={validators.stripeSk}
-                    help={helpText.stripeSk}
+                    label="API Token"
+                    value={config.appetizeToken}
+                    onChange={update('appetizeToken')}
+                    placeholder="Paste your Appetize.io API token here"
+                    mono
+                    help="Stored locally — never sent anywhere except Appetize.io during APK upload."
                   />
                 </section>
 
@@ -228,46 +202,45 @@ export default function ApiConfigPanel({ isOpen, onClose }: Props) {
                 <section className="space-y-4">
                   <div className="flex items-center gap-2">
                     <div className="w-3.5 h-3.5 rounded-sm bg-white/20 flex items-center justify-center text-[8px] font-bold text-white">AI</div>
-                    <h3 className="text-[11px] font-bold text-white/40 uppercase tracking-widest">OpenAI</h3>
+                    <h3 className="text-[11px] font-bold text-white/40 uppercase tracking-widest">OpenAI (AI Assistant)</h3>
                   </div>
                   <SecretField
                     label="API Key"
                     value={config.openaiKey}
                     onChange={update('openaiKey')}
-                    placeholder="sk-proj-..."
+                    placeholder="sk-..."
                     validator={validators.openaiKey}
-                    help={helpText.openaiKey}
+                    help="Used to power the AI chat assistant in the workspace."
+                    mono
                   />
                 </section>
 
                 <div className="h-px bg-white/[0.05]" />
 
-                {/* Custom Server */}
+                {/* Custom Backend */}
                 <section className="space-y-4">
                   <div className="flex items-center gap-2">
                     <Globe className="w-3.5 h-3.5 text-white/40" />
-                    <h3 className="text-[11px] font-bold text-white/40 uppercase tracking-widest">Custom Server</h3>
+                    <h3 className="text-[11px] font-bold text-white/40 uppercase tracking-widest">Custom Backend (Optional)</h3>
                   </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-white/60 tracking-wide">Render / Backend Endpoint URL</label>
-                    <input
-                      type="url"
-                      value={config.customEndpoint}
-                      onChange={(e) => update('customEndpoint')(e.target.value)}
-                      placeholder="https://my-backend.render.com"
-                      className="w-full bg-white/[0.04] border border-white/8 focus:border-primary/50 focus:shadow-[0_0_0_2px_rgba(124,58,237,0.1)] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white outline-none transition-all placeholder:text-white/15"
-                    />
-                    <p className="text-[11px] text-white/25 leading-relaxed">{helpText.customEndpoint}</p>
-                  </div>
+                  <SecretField
+                    label="Backend Endpoint URL"
+                    value={config.customEndpoint}
+                    onChange={update('customEndpoint')}
+                    placeholder="https://my-backend.example.com"
+                    validator={validators.customEndpoint}
+                    help="Your own server for APK decompilation and processing pipelines."
+                    isUrl
+                  />
                 </section>
 
                 {/* Security warning */}
                 <div className="rounded-xl bg-amber-500/[0.06] border border-amber-500/20 p-3.5 flex gap-3">
-                  <span className="text-amber-400 text-base flex-shrink-0 mt-0.5">⚠</span>
+                  <Shield className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
                   <p className="text-[11px] text-amber-200/50 leading-relaxed">
-                    Keys are stored in your browser's{' '}
-                    <code className="font-mono bg-white/8 px-1 py-0.5 rounded text-amber-200/70">localStorage</code>.
-                    {' '}Never share your screen or export browser data while sensitive keys are saved here.
+                    All keys are stored only in your browser's{' '}
+                    <code className="font-mono bg-white/8 px-1 py-0.5 rounded text-amber-200/70">localStorage</code>{' '}
+                    and never logged by this app. Never share your screen while sensitive tokens are visible.
                   </p>
                 </div>
               </div>
@@ -285,7 +258,7 @@ export default function ApiConfigPanel({ isOpen, onClose }: Props) {
                 }`}
               >
                 {saved ? (
-                  <><CheckCircle2 className="w-4 h-4" /> Saved to localStorage</>
+                  <><CheckCircle2 className="w-4 h-4" /> Saved — closing…</>
                 ) : (
                   <><Save className="w-4 h-4" /> Save Configuration</>
                 )}
