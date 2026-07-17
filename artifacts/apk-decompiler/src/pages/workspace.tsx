@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'wouter';
-import { ArrowLeft, Settings2, TerminalSquare } from 'lucide-react';
+import { ArrowLeft, TerminalSquare } from 'lucide-react';
 import AiChat from '@/components/workspace/ai-chat';
 import AndroidEmulator from '@/components/workspace/android-emulator';
-import ApiConfigPanel from '@/components/workspace/api-config-panel';
 import { fileStore } from '@/lib/file-store';
 import type { ApkMetadata } from '@/lib/apk-parser';
 
@@ -15,8 +14,6 @@ export default function WorkspacePage() {
   const [fileInfo, setFileInfo] = useState<FileInfo | null>(null);
   const [apkFile, setApkFile] = useState<File | null>(null);
   const [parsedMeta, setParsedMeta] = useState<ApkMetadata | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [configVersion, setConfigVersion] = useState(0); // increment to signal emulator to refresh
 
   useEffect(() => {
     // In-memory File object (same session, no refresh)
@@ -32,8 +29,6 @@ export default function WorkspacePage() {
       } catch {}
     }
   }, []);
-
-  const handleConfigSaved = () => setConfigVersion((v) => v + 1);
 
   return (
     <motion.div
@@ -69,14 +64,6 @@ export default function WorkspacePage() {
             </div>
           )}
         </div>
-
-        <button
-          onClick={() => setSettingsOpen(true)}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-full hover:bg-white/6 text-white/30 hover:text-white transition-colors text-xs"
-        >
-          <Settings2 className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">API Config</span>
-        </button>
       </div>
 
       {/* Split layout */}
@@ -101,17 +88,9 @@ export default function WorkspacePage() {
             setAppState={setAppState}
             fileName={fileInfo?.name}
             packageName={parsedMeta?.packageName}
-            onOpenSettings={() => setSettingsOpen(true)}
-            onConfigSaved={configVersion > 0 ? handleConfigSaved : undefined}
           />
         </div>
       </div>
-
-      <ApiConfigPanel
-        isOpen={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        onSaved={handleConfigSaved}
-      />
     </motion.div>
   );
 }

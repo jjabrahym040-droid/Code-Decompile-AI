@@ -1,10 +1,8 @@
 import { useState, useRef } from 'react';
 import { useLocation, Link } from 'wouter';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FileCode2, ArrowUp, Plus, X, TerminalSquare, Layers, Code2, PlaySquare, Upload, AlertTriangle, Settings2 } from 'lucide-react';
+import { FileCode2, ArrowUp, Plus, X, TerminalSquare, Layers, Code2, PlaySquare, Upload, AlertTriangle } from 'lucide-react';
 import { fileStore } from '@/lib/file-store';
-import { loadConfig } from '@/components/workspace/api-config-panel';
-import ApiConfigPanel from '@/components/workspace/api-config-panel';
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -24,7 +22,6 @@ export default function LandingPage() {
   const [, setLocation] = useLocation();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [prompt, setPrompt] = useState('');
-  const [configOpen, setConfigOpen] = useState(false);
 
   // Upload state
   const [isLaunching, setIsLaunching] = useState(false);
@@ -56,15 +53,14 @@ export default function LandingPage() {
 
   const handleLaunch = async () => {
     if (!selectedFile && !prompt.trim()) return;
-    const cfg = loadConfig();
 
-    // If no file or no token, go straight to workspace (setup prompt shown there)
-    if (!selectedFile || !cfg.appetizeToken) {
+    // If no file, go straight to workspace (emulator will show upload prompt)
+    if (!selectedFile) {
       setLocation('/workspace');
       return;
     }
 
-    // Real upload flow
+    // Real upload flow — server uses APPETIZE_API_KEY from environment
     setIsLaunching(true);
     setError(null);
     setPhase('uploading');
@@ -74,7 +70,6 @@ export default function LandingPage() {
     try {
       const publicKey = await uploadToAppetize(
         selectedFile,
-        cfg.appetizeToken,
         (loaded, total) => {
           setUploadedBytes(loaded);
           setUploadProgress(Math.round((loaded / total) * 100));
@@ -117,13 +112,6 @@ export default function LandingPage() {
         <div className="flex items-center gap-6 text-sm font-medium">
           <Link href="/docs" className="text-muted-foreground hover:text-white transition-colors">Docs</Link>
           <Link href="/github" className="text-muted-foreground hover:text-white transition-colors">GitHub</Link>
-          <button
-            onClick={() => setConfigOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 hover:shadow-[0_0_15px_rgba(124,58,237,0.3)] transition-all"
-          >
-            <Settings2 className="w-4 h-4" />
-            Configure API Keys
-          </button>
         </div>
       </nav>
 
@@ -336,25 +324,22 @@ export default function LandingPage() {
           </motion.div>
         )}
       </AnimatePresence>
-
-      <ApiConfigPanel isOpen={configOpen} onClose={() => setConfigOpen(false)} />
     </div>
   );
 }
 
 /**
  * Upload APK to Appetize.io via the backend proxy.
+ * The server authenticates using APPETIZE_API_KEY from its environment — no credentials needed from the browser.
  * Returns the publicKey of the uploaded app.
  */
 async function uploadToAppetize(
   file: File,
-  token: string,
   onProgress: (loaded: number, total: number) => void,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const formData = new FormData();
     formData.append('file', file, file.name);
-    formData.append('token', token);
 
     const xhr = new XMLHttpRequest();
 
@@ -365,11 +350,11 @@ async function uploadToAppetize(
     xhr.addEventListener('load', () => {
       if (xhr.status >= 200 && xhr.status < 300) {
         try {
-          const data = JSON.parse(xhr.responseText) as { publicKey?: string; error?: string };
+          const data = JSON.parse(xhr.responseText) as { publicKey?: string; error?: string; detail?: string };
           if (data.publicKey) {
             resolve(data.publicKey);
           } else {
-            reject(new Error(data.error ?? 'Appetize did not return a publicKey'));
+            reject(new Error(data.detail ?? data.error ?? 'Appetize did not return a publicKey'));
           }
         } catch {
           reject(new Error('Invalid response from server'));

@@ -6,16 +6,23 @@ const router = Router();
 
 /**
  * POST /api/appetize/upload
- * Accepts: multipart/form-data { file: <apk/aab binary>, token: <appetize api token> }
- * Proxies the upload to Appetize.io v1 API and returns { publicKey }.
- * Runs server-side to avoid CORS restrictions on the Appetize API.
+ * Accepts: multipart/form-data { file: <apk/aab binary> }
+ *
+ * Reads APPETIZE_API_KEY from the server environment (Replit Secrets).
+ * Never requires or accepts API credentials from the browser.
+ * Proxies the binary to Appetize.io and returns { publicKey }.
  */
 router.post("/appetize/upload", upload.single("file"), async (req, res) => {
-  const token = (req.body as { token?: string }).token?.trim();
+  const token = process.env.APPETIZE_API_KEY?.trim();
   if (!token) {
-    res.status(400).json({ error: "Missing Appetize.io API token" });
+    res.status(503).json({
+      error: "Appetize.io API key not configured on the server",
+      detail:
+        "Open Replit → Tools → Secrets (the padlock icon) and add the key APPETIZE_API_KEY with your Appetize.io API token.",
+    });
     return;
   }
+
   if (!req.file) {
     res.status(400).json({ error: "No APK/AAB file received" });
     return;

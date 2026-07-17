@@ -1,11 +1,9 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Smartphone, RotateCw, Maximize2, Signal, Wifi, Battery,
-  Terminal, Monitor, ChevronDown, RefreshCw, ExternalLink,
-  Settings2, Key, ArrowRight, Upload, CheckCircle2,
+  Terminal, Monitor, ChevronDown, RefreshCw, ExternalLink, Upload,
 } from 'lucide-react';
-import { loadConfig, saveConfig } from './api-config-panel';
 
 const DEVICES = [
   { id: 'pixel8', label: 'Pixel 8', appetize: 'pixel8' },
@@ -33,27 +31,15 @@ interface Props {
   setAppState: (s: 'initial' | 'patching' | 'patched') => void;
   fileName?: string;
   packageName?: string | null;
-  onOpenSettings: () => void;
-  onConfigSaved?: () => void;
 }
 
-type EmulatorState = 'setup' | 'ready' | 'live';
+type EmulatorState = 'ready' | 'live';
 
-function getEmulatorState(token: string, publicKey: string): EmulatorState {
-  if (!token) return 'setup';
-  if (!publicKey) return 'ready';
-  return 'live';
+function getEmulatorState(publicKey: string): EmulatorState {
+  return publicKey ? 'live' : 'ready';
 }
 
-export default function AndroidEmulator({
-  appState,
-  setAppState,
-  fileName,
-  packageName,
-  onOpenSettings,
-  onConfigSaved,
-}: Props) {
-  const [token, setToken] = useState('');
+export default function AndroidEmulator({ appState, setAppState, fileName, packageName }: Props) {
   const [publicKey, setPublicKey] = useState('');
   const [device, setDevice] = useState<typeof DEVICES[number]>(DEVICES[0]);
   const [osVersion, setOsVersion] = useState<typeof OS_VERSIONS[number]>(OS_VERSIONS[0]);
@@ -61,31 +47,22 @@ export default function AndroidEmulator({
   const [showLogcat, setShowLogcat] = useState(false);
   const [logEntries, setLogEntries] = useState<string[]>([]);
   const [isRotated, setIsRotated] = useState(false);
-  const [inlineToken, setInlineToken] = useState('');
-  const [inlineSaved, setInlineSaved] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
 
-  const refresh = useCallback(() => {
-    const cfg = loadConfig();
-    setToken(cfg.appetizeToken);
+  const refresh = () => {
     const pk = localStorage.getItem('apk_public_key') ?? '';
     setPublicKey(pk);
+  };
+
+  useEffect(() => {
+    refresh();
   }, []);
 
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-
-  // Refresh when parent notifies config was saved
-  useEffect(() => {
-    refresh();
-  }, [onConfigSaved, refresh]);
-
-  // Listen for storage changes (cross-tab)
+  // Listen for storage changes (cross-tab / same-session writes)
   useEffect(() => {
     window.addEventListener('storage', refresh);
     return () => window.removeEventListener('storage', refresh);
-  }, [refresh]);
+  }, []);
 
   // Build logcat entries from real package name when available
   useEffect(() => {
@@ -117,18 +94,6 @@ export default function AndroidEmulator({
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [logEntries]);
 
-  const handleInlineSave = () => {
-    if (!inlineToken.trim()) return;
-    const cfg = loadConfig();
-    saveConfig({ ...cfg, appetizeToken: inlineToken.trim() });
-    setInlineSaved(true);
-    setTimeout(() => {
-      setInlineSaved(false);
-      setInlineToken('');
-      refresh();
-    }, 800);
-  };
-
   const buildEmbedUrl = () => {
     if (!publicKey) return '';
     const params = new URLSearchParams({
@@ -141,7 +106,7 @@ export default function AndroidEmulator({
     return `https://appetize.io/embed/${publicKey}?${params.toString()}`;
   };
 
-  const emulatorState: EmulatorState = getEmulatorState(token, publicKey);
+  const emulatorState: EmulatorState = getEmulatorState(publicKey);
   const embedUrl = buildEmbedUrl();
   const osNumber = osVersion.label.split(' ')[1];
 
@@ -160,134 +125,27 @@ export default function AndroidEmulator({
             )}
           </div>
         </div>
-        <div className="flex items-center gap-3 flex-shrink-0">
-          <button
-            onClick={onOpenSettings}
-            title="API Gateway Configuration"
-            className="w-8 h-8 rounded-full hover:bg-white/8 flex items-center justify-center text-white/30 hover:text-white transition-colors"
-          >
-            <Settings2 className="w-4 h-4" />
-          </button>
-          <div className={`px-2.5 py-1 rounded-full flex items-center gap-2 ${
-            emulatorState === 'live'
-              ? 'bg-neon-blue/10 border border-neon-blue/20'
-              : emulatorState === 'ready'
-              ? 'bg-emerald-500/10 border border-emerald-500/20'
-              : 'bg-white/5 border border-white/10'
+        <div className={`px-2.5 py-1 rounded-full flex items-center gap-2 ${
+          emulatorState === 'live'
+            ? 'bg-neon-blue/10 border border-neon-blue/20'
+            : 'bg-white/5 border border-white/10'
+        }`}>
+          <div className={`w-1.5 h-1.5 rounded-full shadow-[0_0_5px_currentColor] ${
+            emulatorState === 'live' ? 'bg-neon-blue text-neon-blue' : 'bg-white/20 text-white/20'
+          }`} />
+          <span className={`text-[10px] font-bold tracking-wider ${
+            emulatorState === 'live' ? 'text-neon-blue' : 'text-white/30'
           }`}>
-            <div className={`w-1.5 h-1.5 rounded-full shadow-[0_0_5px_currentColor] ${
-              emulatorState === 'live' ? 'bg-neon-blue text-neon-blue' :
-              emulatorState === 'ready' ? 'bg-emerald-400 text-emerald-400' :
-              'bg-white/20 text-white/20'
-            }`} />
-            <span className={`text-[10px] font-bold tracking-wider ${
-              emulatorState === 'live' ? 'text-neon-blue' :
-              emulatorState === 'ready' ? 'text-emerald-400' :
-              'text-white/30'
-            }`}>
-              {emulatorState === 'live' ? 'LIVE' : emulatorState === 'ready' ? 'READY' : 'SETUP'}
-            </span>
-          </div>
+            {emulatorState === 'live' ? 'LIVE' : 'READY'}
+          </span>
         </div>
       </div>
 
       {/* Main area */}
       <div className="flex-1 flex flex-col items-center justify-center py-6 px-4 relative z-10 overflow-y-auto">
-
         <AnimatePresence mode="wait">
 
-          {/* ─── STATE: SETUP (no token) ─── */}
-          {emulatorState === 'setup' && (
-            <motion.div
-              key="setup"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              className="w-full max-w-sm"
-            >
-              <div className="rounded-2xl bg-[#0d0d1a] border border-white/10 overflow-hidden shadow-2xl">
-                {/* Top accent */}
-                <div className="h-1 bg-gradient-to-r from-neon-purple to-neon-blue" />
-
-                <div className="p-7 space-y-5">
-                  {/* Icon + title */}
-                  <div className="flex flex-col items-center gap-3 text-center">
-                    <div className="w-14 h-14 rounded-2xl bg-neon-blue/10 border border-neon-blue/20 flex items-center justify-center">
-                      <Key className="w-7 h-7 text-neon-blue" />
-                    </div>
-                    <div>
-                      <h2 className="text-base font-bold text-white">Connect Appetize.io</h2>
-                      <p className="text-xs text-white/40 mt-1 leading-relaxed">
-                        Real cloud Android devices, in this browser
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Explanation */}
-                  <p className="text-xs text-white/50 leading-relaxed text-center">
-                    To render and test your actual APK inside this browser, we use{' '}
-                    <a href="https://appetize.io" target="_blank" rel="noopener noreferrer" className="text-neon-blue/80 hover:text-neon-blue underline-offset-2 hover:underline">
-                      Appetize.io
-                    </a>
-                    's cloud devices. Enter your API token to start a real virtual instance.
-                  </p>
-
-                  {/* Inline token input */}
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-white/40 tracking-wide">Appetize.io API Token</label>
-                    <div className="flex gap-2">
-                      <input
-                        type="password"
-                        value={inlineToken}
-                        onChange={(e) => setInlineToken(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleInlineSave()}
-                        placeholder="Paste token here…"
-                        autoComplete="off"
-                        spellCheck={false}
-                        className="flex-1 min-w-0 bg-white/[0.04] border border-white/10 focus:border-neon-blue/50 focus:shadow-[0_0_0_2px_rgba(59,130,246,0.1)] rounded-xl px-3 py-2.5 text-sm font-mono text-white outline-none transition-all placeholder:text-white/15"
-                      />
-                      <motion.button
-                        onClick={handleInlineSave}
-                        disabled={!inlineToken.trim()}
-                        whileTap={{ scale: 0.95 }}
-                        className={`flex-shrink-0 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                          inlineSaved
-                            ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                            : 'bg-neon-blue text-white hover:bg-neon-blue/80 disabled:opacity-40 disabled:cursor-not-allowed'
-                        }`}
-                      >
-                        {inlineSaved ? <CheckCircle2 className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
-                      </motion.button>
-                    </div>
-                    <p className="text-[11px] text-white/25">
-                      Find your token at{' '}
-                      <a href="https://appetize.io/account" target="_blank" rel="noopener noreferrer" className="text-neon-blue/60 hover:text-neon-blue transition-colors">
-                        appetize.io/account
-                      </a>
-                    </p>
-                  </div>
-
-                  {/* Divider */}
-                  <div className="flex items-center gap-3">
-                    <div className="flex-1 h-px bg-white/[0.06]" />
-                    <span className="text-[10px] text-white/20">or</span>
-                    <div className="flex-1 h-px bg-white/[0.06]" />
-                  </div>
-
-                  {/* Open full settings */}
-                  <button
-                    onClick={onOpenSettings}
-                    className="w-full py-2.5 rounded-xl text-sm font-medium text-white/40 hover:text-white border border-white/8 hover:border-white/20 transition-all flex items-center justify-center gap-2"
-                  >
-                    <Settings2 className="w-4 h-4" />
-                    Open full API settings
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          )}
-
-          {/* ─── STATE: READY (token set, no APK uploaded yet) ─── */}
+          {/* ─── STATE: READY (no APK uploaded yet) ─── */}
           {emulatorState === 'ready' && (
             <motion.div
               key="ready"
@@ -296,29 +154,37 @@ export default function AndroidEmulator({
               exit={{ opacity: 0, y: -8 }}
               className="w-full max-w-sm"
             >
-              <div className="rounded-2xl bg-[#0d0d1a] border border-emerald-500/20 overflow-hidden shadow-2xl">
-                <div className="h-1 bg-gradient-to-r from-emerald-600 to-emerald-400" />
+              <div className="rounded-2xl bg-[#0d0d1a] border border-white/10 overflow-hidden shadow-2xl">
+                <div className="h-1 bg-gradient-to-r from-neon-purple to-neon-blue" />
                 <div className="p-7 space-y-5">
                   <div className="flex flex-col items-center gap-3 text-center">
-                    <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
-                      <CheckCircle2 className="w-7 h-7 text-emerald-400" />
+                    <div className="w-14 h-14 rounded-2xl bg-neon-blue/10 border border-neon-blue/20 flex items-center justify-center">
+                      <Upload className="w-7 h-7 text-neon-blue" />
                     </div>
                     <div>
-                      <h2 className="text-base font-bold text-white">Appetize Connected</h2>
-                      <p className="text-xs text-emerald-400/70 mt-1">Token verified — ready to launch</p>
+                      <h2 className="text-base font-bold text-white">Upload an APK to launch</h2>
+                      <p className="text-xs text-white/40 mt-1 leading-relaxed">
+                        Real cloud Android device, running in this browser
+                      </p>
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-white/[0.03] border border-white/8 p-4 space-y-1 text-center">
-                    <Upload className="w-5 h-5 text-white/25 mx-auto mb-2" />
-                    <p className="text-sm font-medium text-white/60">Upload an APK to launch</p>
-                    <p className="text-xs text-white/30 leading-relaxed">
-                      Go back to the landing page, attach your{' '}
-                      <code className="font-mono text-white/40 bg-white/5 px-1 rounded">.apk</code>{' '}
-                      or{' '}
-                      <code className="font-mono text-white/40 bg-white/5 px-1 rounded">.aab</code>{' '}
-                      file and click launch. It will be uploaded to Appetize and run here as a real device.
-                    </p>
+                  <div className="rounded-xl bg-white/[0.03] border border-white/8 p-4 space-y-2 text-center">
+                    <p className="text-sm font-medium text-white/60">How it works</p>
+                    <ol className="text-xs text-white/30 leading-relaxed space-y-1 text-left list-none">
+                      <li className="flex items-start gap-2">
+                        <span className="text-neon-blue font-bold flex-shrink-0">1.</span>
+                        Go back and attach your <code className="font-mono text-white/40 bg-white/5 px-1 rounded">.apk</code> or <code className="font-mono text-white/40 bg-white/5 px-1 rounded">.aab</code> file
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-neon-blue font-bold flex-shrink-0">2.</span>
+                        The file uploads to Appetize via our secure backend
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-neon-blue font-bold flex-shrink-0">3.</span>
+                        A real Android device launches here — fully interactive
+                      </li>
+                    </ol>
                   </div>
 
                   <a
