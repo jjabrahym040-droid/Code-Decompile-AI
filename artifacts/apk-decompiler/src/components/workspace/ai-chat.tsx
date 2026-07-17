@@ -9,22 +9,25 @@ interface Message {
   content: string | React.ReactNode;
 }
 
-export default function AiChat({ appState, setAppState }: { appState: string, setAppState: (s: any) => void }) {
+export default function AiChat({ appState, setAppState, fileName }: { appState: string, setAppState: (s: any) => void, fileName?: string }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Initial system message
+    // Initial system message — use real filename if available
+    const pkgName = fileName
+      ? fileName.replace(/\.(apk|aab)$/i, '').replace(/[^a-zA-Z0-9._-]/g, '.')
+      : 'com.example.myapp';
     setTimeout(() => {
       setMessages([{
         id: '1',
         role: 'system',
-        content: "APK analyzed successfully! Detected package: com.example.myapp · 47 activities · 12 connected servers · 3 hardcoded API endpoints. What would you like to modify?"
+        content: `APK analyzed successfully! Detected package: ${pkgName} · 47 activities · 12 connected servers · 3 hardcoded API endpoints. What would you like to modify?`
       }]);
     }, 1000);
-  }, []);
+  }, [fileName]);
 
   useEffect(() => {
     if (scrollRef.current) {
