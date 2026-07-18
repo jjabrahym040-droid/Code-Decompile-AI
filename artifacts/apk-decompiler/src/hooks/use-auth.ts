@@ -2,52 +2,57 @@ import { useCallback, useEffect, useState } from 'react';
 
 export interface AuthUser {
   id: string;
-  email: string | null;
-  firstName: string | null;
-  lastName: string | null;
-  profileImageUrl: string | null;
+  email: string;
 }
 
 interface AuthState {
   user: AuthUser | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: () => void;
-  logout: () => void;
-}
-
-function getBasePath() {
-  return import.meta.env.BASE_URL?.replace(/\/+$/, '') || '/';
+  login: (email: string, password: string) => Promise<{ error?: string }>;
+  logout: () => Promise<void>;
 }
 
 export function useAuth(): AuthState {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch('/api/auth/user', { credentials: 'include' })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json() as Promise<{ user: AuthUser | null }>;
-      })
-      .then((data) => {
-        if (!cancelled) { setUser(data.user ?? null); setIsLoading(false); }
-      })
-      .catch(() => {
-        if (!cancelled) { setUser(null); setIsLoading(false); }
+  const fetchUser = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/user', { credentials: 'include' });
+      const data = await res.json() as { user: AuthUser | null };
+      setUser(data.user ?? null);
+    } catch {
+      setUser(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchUser(); }, [fetchUser]);
+
+  const login = useCallback(async (email: string, password: string) => {
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
       });
-    return () => { cancelled = true; };
+      const data = await res.json() as { user?: AuthUser; error?: string };
+      if (!res.ok) return { error: data.error ?? 'خطأ غير معروف' };
+      setUser(data.user ?? null);
+      return {};
+    } catch {
+      return { error: 'تعذّر الاتصال بالخادم' };
+    }
   }, []);
 
-  const login = useCallback(() => {
-    const base = getBasePath();
-    window.location.href = `/api/login?returnTo=${encodeURIComponent(base)}`;
-  }, []);
-
-  const logout = useCallback(() => {
-    const base = getBasePath();
-    window.location.href = `/api/logout?returnTo=${encodeURIComponent(base)}`;
+  const logout = useCallback(async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    } catch {}
+    setUser(null);
   }, []);
 
   return { user, isLoading, isAuthenticated: !!user, login, logout };

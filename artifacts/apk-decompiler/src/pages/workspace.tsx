@@ -35,7 +35,7 @@ export default function WorkspacePage() {
     }
   }, []);
 
-  const displayName = user?.firstName ?? user?.email ?? null;
+  const displayName = user?.email ?? null;
 
   return (
     <motion.div

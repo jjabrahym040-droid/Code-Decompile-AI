@@ -8,6 +8,7 @@ import {
 import { fileStore } from '@/lib/file-store';
 import { useAuth } from '@/hooks/use-auth';
 import { useProjects, type Project } from '@/hooks/use-projects';
+import LoginModal from '@/components/login-modal';
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -111,6 +112,7 @@ export default function LandingPage() {
 
   const { user, isLoading: authLoading, isAuthenticated, login, logout } = useAuth();
   const { projects, isLoading: projectsLoading, saveProject } = useProjects(isAuthenticated);
+  const [showLoginModal, setShowLoginModal] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -171,10 +173,15 @@ export default function LandingPage() {
   };
 
   const canLaunch = !!selectedFile || !!prompt.trim();
-  const displayName = user?.firstName ?? user?.email ?? 'المستخدم';
+  const displayName = user?.email ?? 'المستخدم';
 
   return (
     <div dir="rtl" className="min-h-screen w-full flex flex-col bg-white">
+      <LoginModal
+        open={showLoginModal}
+        onClose={() => setShowLoginModal(false)}
+        onLogin={login}
+      />
       <input ref={fileInputRef} type="file" accept=".apk,.aab" className="hidden" onChange={handleFileChange} />
 
       {/* Nav */}
@@ -204,7 +211,7 @@ export default function LandingPage() {
             </div>
           ) : (
             <button
-              onClick={login}
+              onClick={() => setShowLoginModal(true)}
               className="flex items-center gap-2 px-5 py-2.5 border-2 border-black rounded-xl bg-black text-white hover:bg-gray-800 transition-colors font-bold text-sm"
             >
               <LogIn className="w-4 h-4" />
@@ -339,7 +346,7 @@ export default function LandingPage() {
             {!isAuthenticated && !authLoading && (
               <div className="w-full max-w-3xl border-2 border-dashed border-gray-300 rounded-2xl px-6 py-6 text-center">
                 <p className="text-gray-500 font-medium text-base">
-                  <button onClick={login} className="font-bold text-black underline underline-offset-2 hover:text-gray-700 transition-colors">
+                  <button onClick={() => setShowLoginModal(true)} className="font-bold text-black underline underline-offset-2 hover:text-gray-700 transition-colors">
                     سجّل دخولك
                   </button>
                   {' '}لحفظ مشاريعك وإعادة تشغيلها بنقرة واحدة
