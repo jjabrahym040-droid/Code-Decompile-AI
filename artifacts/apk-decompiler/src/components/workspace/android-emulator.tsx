@@ -20,10 +20,10 @@ const OS_VERSIONS = [
 ] as const;
 
 const levelColor: Record<string, string> = {
-  D: 'text-slate-400',
-  I: 'text-emerald-400',
-  W: 'text-yellow-400',
-  E: 'text-red-400',
+  D: 'text-gray-500',
+  I: 'text-green-700',
+  W: 'text-yellow-700',
+  E: 'text-red-700',
 };
 
 interface Props {
@@ -34,10 +34,7 @@ interface Props {
 }
 
 type EmulatorState = 'ready' | 'live';
-
-function getEmulatorState(publicKey: string): EmulatorState {
-  return publicKey ? 'live' : 'ready';
-}
+function getEmulatorState(publicKey: string): EmulatorState { return publicKey ? 'live' : 'ready'; }
 
 export default function AndroidEmulator({ appState, setAppState, fileName, packageName }: Props) {
   const [publicKey, setPublicKey] = useState('');
@@ -49,22 +46,10 @@ export default function AndroidEmulator({ appState, setAppState, fileName, packa
   const [isRotated, setIsRotated] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
 
-  const refresh = () => {
-    const pk = localStorage.getItem('apk_public_key') ?? '';
-    setPublicKey(pk);
-  };
+  const refresh = () => { setPublicKey(localStorage.getItem('apk_public_key') ?? ''); };
+  useEffect(() => { refresh(); }, []);
+  useEffect(() => { window.addEventListener('storage', refresh); return () => window.removeEventListener('storage', refresh); }, []);
 
-  useEffect(() => {
-    refresh();
-  }, []);
-
-  // Listen for storage changes (cross-tab / same-session writes)
-  useEffect(() => {
-    window.addEventListener('storage', refresh);
-    return () => window.removeEventListener('storage', refresh);
-  }, []);
-
-  // Build logcat entries from real package name when available
   useEffect(() => {
     if (!showLogcat) return;
     const pkg = packageName ?? (fileName ? fileName.replace(/\.(apk|aab)$/i, '') : 'com.example.app');
@@ -72,71 +57,62 @@ export default function AndroidEmulator({ appState, setAppState, fileName, packa
       `I/ActivityManager: Start proc ${pkg} for activity`,
       `D/ViewRootImpl: handleAppVisibility mAppVisible=true`,
       `I/ActivityManager: Displayed ${pkg}/.MainActivity: +312ms`,
-      `W/NetworkSecConfig: No Network Security Config specified, using platform default`,
+      `W/NetworkSecConfig: No Network Security Config specified`,
       `D/OpenGLRenderer: Swap behavior 1`,
-      `W/Choreographer: Skipped 28 frames! App may be doing too much work on main thread`,
-      `E/SQLiteLog: no such table: user_sessions (code 1 SQLITE_ERROR)`,
-      `W/SSLSocket: SSL handshake aborted: I/O error during system call`,
-      `I/System.out: [HARDCODED STRING DETECTED] API_ENDPOINT found in ${pkg}`,
+      `W/Choreographer: Skipped 28 frames! Too much work on main thread`,
+      `E/SQLiteLog: no such table: user_sessions (code 1)`,
+      `W/SSLSocket: SSL handshake aborted: I/O error`,
+      `I/System.out: [HARDCODED STRING] API_ENDPOINT found in ${pkg}`,
       `E/API_CLIENT: HTTP 401 Unauthorized at /auth/token`,
       `W/Analytics: Failed to send event batch: network unavailable`,
       `D/APKai: Decompilation complete — ${pkg}`,
     ];
     let i = 0;
-    const id = setInterval(() => {
-      if (i >= entries.length) { clearInterval(id); return; }
-      setLogEntries((prev) => [...prev, entries[i++]]);
-    }, 500);
+    const id = setInterval(() => { if (i >= entries.length) { clearInterval(id); return; } setLogEntries((p) => [...p, entries[i++]]); }, 500);
     return () => clearInterval(id);
   }, [showLogcat, packageName, fileName]);
 
-  useEffect(() => {
-    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
-  }, [logEntries]);
+  useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; }, [logEntries]);
 
   const buildEmbedUrl = () => {
     if (!publicKey) return '';
-    const params = new URLSearchParams({
-      device: device.appetize,
-      osVersion: osVersion.id,
-      orientation: isRotated ? 'landscape' : 'portrait',
-      scale: 'auto',
-      embed: 'true',
-    });
-    return `https://appetize.io/embed/${publicKey}?${params.toString()}`;
+    return `https://appetize.io/embed/${publicKey}?${new URLSearchParams({
+      platform: 'android', device: device.appetize, osVersion: osVersion.id,
+      orientation: isRotated ? 'landscape' : 'portrait', scale: 'auto', embed: 'true',
+    })}`;
+  };
+
+  const buildDirectUrl = () => {
+    if (!publicKey) return '';
+    return `https://appetize.io/app/${publicKey}?${new URLSearchParams({
+      platform: 'android', device: device.appetize, osVersion: osVersion.id,
+    })}`;
   };
 
   const emulatorState: EmulatorState = getEmulatorState(publicKey);
   const embedUrl = buildEmbedUrl();
+  const directUrl = buildDirectUrl();
   const osNumber = osVersion.label.split(' ')[1];
 
   return (
-    <div className="flex flex-col h-full relative">
+    <div dir="rtl" className="flex flex-col h-full bg-gray-50">
       {/* Panel Header */}
-      <div className="h-14 border-b border-white/10 flex items-center px-5 justify-between bg-black/20 z-20 relative backdrop-blur-md flex-shrink-0">
+      <div className="h-14 border-b-2 border-black flex items-center px-5 justify-between bg-white flex-shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <Smartphone className="w-5 h-5 text-neon-blue flex-shrink-0" />
+          <Smartphone className="w-5 h-5 text-black flex-shrink-0" />
           <div className="min-w-0">
-            <span className="font-medium text-sm text-white/90">
-              Live Emulator · Android {osNumber}
-            </span>
+            <span className="font-black text-black text-base">المحاكي الحي · Android {osNumber}</span>
             {fileName && (
-              <span className="ml-2 text-xs text-white/30 font-mono truncate hidden lg:inline">{fileName}</span>
+              <span className="mr-2 text-xs text-gray-400 font-mono truncate hidden lg:inline">{fileName}</span>
             )}
           </div>
         </div>
-        <div className={`px-2.5 py-1 rounded-full flex items-center gap-2 ${
-          emulatorState === 'live'
-            ? 'bg-neon-blue/10 border border-neon-blue/20'
-            : 'bg-white/5 border border-white/10'
+        <div className={`px-3 py-1.5 rounded-xl border-2 flex items-center gap-2 ${
+          emulatorState === 'live' ? 'border-green-500 bg-green-50' : 'border-gray-300 bg-gray-50'
         }`}>
-          <div className={`w-1.5 h-1.5 rounded-full shadow-[0_0_5px_currentColor] ${
-            emulatorState === 'live' ? 'bg-neon-blue text-neon-blue' : 'bg-white/20 text-white/20'
-          }`} />
-          <span className={`text-[10px] font-bold tracking-wider ${
-            emulatorState === 'live' ? 'text-neon-blue' : 'text-white/30'
-          }`}>
-            {emulatorState === 'live' ? 'LIVE' : 'READY'}
+          <div className={`w-2 h-2 rounded-full ${emulatorState === 'live' ? 'bg-green-500' : 'bg-gray-300'}`} />
+          <span className={`text-xs font-black tracking-wider ${emulatorState === 'live' ? 'text-green-700' : 'text-gray-400'}`}>
+            {emulatorState === 'live' ? 'مباشر' : 'جاهز'}
           </span>
         </div>
       </div>
@@ -145,231 +121,162 @@ export default function AndroidEmulator({ appState, setAppState, fileName, packa
       <div className="flex-1 flex flex-col items-center justify-center py-6 px-4 relative z-10 overflow-y-auto">
         <AnimatePresence mode="wait">
 
-          {/* ─── STATE: READY (no APK uploaded yet) ─── */}
+          {/* STATE: READY */}
           {emulatorState === 'ready' && (
-            <motion.div
-              key="ready"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              className="w-full max-w-sm"
-            >
-              <div className="rounded-2xl bg-[#0d0d1a] border border-white/10 overflow-hidden shadow-2xl">
-                <div className="h-1 bg-gradient-to-r from-neon-purple to-neon-blue" />
-                <div className="p-7 space-y-5">
-                  <div className="flex flex-col items-center gap-3 text-center">
-                    <div className="w-14 h-14 rounded-2xl bg-neon-blue/10 border border-neon-blue/20 flex items-center justify-center">
-                      <Upload className="w-7 h-7 text-neon-blue" />
+            <motion.div key="ready" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="w-full max-w-sm">
+              <div className="rounded-2xl border-2 border-black bg-white shadow-sm overflow-hidden">
+                <div className="h-2 bg-black" />
+                <div className="p-8 space-y-6">
+                  <div className="flex flex-col items-center gap-4 text-center">
+                    <div className="w-16 h-16 rounded-2xl border-2 border-black bg-gray-50 flex items-center justify-center">
+                      <Upload className="w-8 h-8 text-black" />
                     </div>
                     <div>
-                      <h2 className="text-base font-bold text-white">Upload an APK to launch</h2>
-                      <p className="text-xs text-white/40 mt-1 leading-relaxed">
-                        Real cloud Android device, running in this browser
-                      </p>
+                      <h2 className="text-xl font-black text-black">ارفع ملف APK للتشغيل</h2>
+                      <p className="text-sm text-gray-500 font-medium mt-1">جهاز أندرويد سحابي حقيقي داخل المتصفح</p>
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-white/[0.03] border border-white/8 p-4 space-y-2 text-center">
-                    <p className="text-sm font-medium text-white/60">How it works</p>
-                    <ol className="text-xs text-white/30 leading-relaxed space-y-1 text-left list-none">
-                      <li className="flex items-start gap-2">
-                        <span className="text-neon-blue font-bold flex-shrink-0">1.</span>
-                        Go back and attach your <code className="font-mono text-white/40 bg-white/5 px-1 rounded">.apk</code> or <code className="font-mono text-white/40 bg-white/5 px-1 rounded">.aab</code> file
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="text-neon-blue font-bold flex-shrink-0">2.</span>
-                        The file uploads to Appetize via our secure backend
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="text-neon-blue font-bold flex-shrink-0">3.</span>
-                        A real Android device launches here — fully interactive
-                      </li>
+                  <div className="border-2 border-gray-200 rounded-xl p-5 space-y-3 bg-gray-50">
+                    <p className="text-sm font-bold text-black">كيف يعمل</p>
+                    <ol className="space-y-2">
+                      {[
+                        'ارجع وارفع ملف .apk أو .aab',
+                        'يُرسل الملف إلى Appetize عبر خادمنا',
+                        'يعمل جهاز أندرويد حقيقي هنا — تفاعلي بالكامل',
+                      ].map((step, i) => (
+                        <li key={i} className="flex items-start gap-3 text-sm text-gray-600 font-medium">
+                          <span className="w-6 h-6 rounded-full border-2 border-black bg-white flex items-center justify-center text-xs font-black text-black flex-shrink-0 mt-0.5">{i + 1}</span>
+                          {step}
+                        </li>
+                      ))}
                     </ol>
                   </div>
 
-                  <a
-                    href="/"
-                    className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-sm font-semibold bg-primary text-white hover:bg-primary/85 transition-colors"
-                  >
+                  <a href="/" className="flex items-center justify-center gap-2 w-full py-3 rounded-xl border-2 border-black bg-black text-white hover:bg-gray-800 transition-colors font-bold text-sm">
                     <Upload className="w-4 h-4" />
-                    Upload APK
+                    رفع ملف APK
                   </a>
 
-                  <a
-                    href="https://appetize.io"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1 text-xs text-white/25 hover:text-white/50 transition-colors"
+                  <a href="https://appetize.io" target="_blank" rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1 text-sm text-gray-400 hover:text-black transition-colors font-medium"
                   >
-                    <ExternalLink className="w-3 h-3" />
-                    Manage apps on Appetize.io dashboard
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    إدارة التطبيقات على Appetize.io
                   </a>
                 </div>
               </div>
             </motion.div>
           )}
 
-          {/* ─── STATE: LIVE (real Appetize iframe) ─── */}
+          {/* STATE: LIVE */}
           {emulatorState === 'live' && (
-            <motion.div
-              key="live"
-              initial={{ opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex flex-col items-center w-full"
-            >
+            <motion.div key="live" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className="flex flex-col items-center w-full">
+
               {/* Phone Frame */}
-              <motion.div
-                animate={{ y: [0, -7, 0] }}
-                transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-                className="relative flex-shrink-0"
-              >
+              <motion.div animate={{ y: [0, -6, 0] }} transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }} className="relative flex-shrink-0">
                 <div
-                  className="relative rounded-[2.8rem] bg-[#111118] shadow-[0_30px_80px_rgba(0,0,0,0.7),0_0_0_1px_rgba(255,255,255,0.05),inset_0_0_10px_rgba(255,255,255,0.05)]"
-                  style={{ width: 275, height: 575, border: '7px solid #1c1c26', overflow: 'hidden' }}
+                  className="relative rounded-[2.8rem] shadow-2xl"
+                  style={{ width: 275, height: 575, border: '8px solid #111', background: '#111', overflow: 'hidden' }}
                 >
-                  {/* Glare */}
-                  <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.03] to-transparent pointer-events-none z-50" />
-
-                  {/* Dynamic Island */}
-                  <div className="absolute top-0 left-1/2 -translate-x-1/2 w-28 h-6 bg-[#111118] rounded-b-2xl z-40 flex justify-center items-end pb-1.5">
+                  <div className="absolute top-0 left-1/2 -translate-x-1/2 w-28 h-6 bg-[#111] rounded-b-2xl z-40 flex justify-center items-end pb-1.5">
                     <div className="w-10 h-1.5 rounded-full bg-black/60" />
-                    <div className="absolute right-7 top-1.5 w-2.5 h-2.5 rounded-full bg-[#0a0a0f] border border-white/5" />
+                    <div className="absolute right-7 top-1.5 w-2.5 h-2.5 rounded-full bg-[#0a0a0a] border border-white/5" />
                   </div>
-
-                  {/* Status Bar */}
-                  <div className="h-6 w-full bg-black/50 text-white/80 flex items-center justify-between px-5 text-[9px] font-medium z-30 relative flex-shrink-0">
+                  <div className="h-6 w-full bg-black/80 text-white flex items-center justify-between px-5 text-[9px] font-bold z-30 relative">
                     <span>12:47</span>
                     <div className="flex items-center gap-1">
-                      <Signal className="w-2.5 h-2.5" />
-                      <Wifi className="w-2.5 h-2.5" />
-                      <Battery className="w-2.5 h-2.5" />
+                      <Signal className="w-2.5 h-2.5" /><Wifi className="w-2.5 h-2.5" /><Battery className="w-2.5 h-2.5" />
                     </div>
                   </div>
-
-                  {/* Real Appetize iframe */}
                   <div className="absolute top-6 bottom-8 left-0 right-0 bg-black overflow-hidden">
                     <iframe
                       src={embedUrl}
                       className="w-full h-full border-0 block"
                       allow="camera; microphone; clipboard-write"
                       sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-downloads"
-                      title={`Android Emulator — ${fileName ?? 'APK'}`}
+                      title={`محاكي أندرويد — ${fileName ?? 'APK'}`}
                     />
                   </div>
-
-                  {/* Bottom Nav Bar */}
-                  <div className="absolute bottom-0 left-0 right-0 h-8 bg-black/80 flex items-center justify-around px-10 z-30 pb-1">
-                    <div className="w-2.5 h-2.5 rounded-sm bg-white/25" />
-                    <div className="w-8 h-1 rounded-full bg-white/25" />
-                    <div className="w-2.5 h-2.5 border-[1.5px] border-white/25 rounded-sm" />
+                  <div className="absolute bottom-0 left-0 right-0 h-8 bg-black/90 flex items-center justify-around px-10 z-30 pb-1">
+                    <div className="w-2.5 h-2.5 rounded-sm bg-white/30" />
+                    <div className="w-8 h-1 rounded-full bg-white/30" />
+                    <div className="w-2.5 h-2.5 border-[1.5px] border-white/30 rounded-sm" />
                   </div>
-
-                  {/* Side buttons */}
-                  <div className="absolute right-[-11px] top-[96px] w-[4px] h-12 bg-[#1c1c26] rounded-r" />
-                  <div className="absolute left-[-11px] top-[80px] w-[4px] h-8 bg-[#1c1c26] rounded-l" />
-                  <div className="absolute left-[-11px] top-[120px] w-[4px] h-8 bg-[#1c1c26] rounded-l" />
+                  <div className="absolute right-[-11px] top-[96px] w-[4px] h-12 bg-[#222] rounded-r" />
+                  <div className="absolute left-[-11px] top-[80px] w-[4px] h-8 bg-[#222] rounded-l" />
+                  <div className="absolute left-[-11px] top-[120px] w-[4px] h-8 bg-[#222] rounded-l" />
                 </div>
               </motion.div>
 
-              {/* Emulator Controls */}
+              {/* Controls */}
               <div className="mt-5 flex items-center gap-2.5 flex-shrink-0 flex-wrap justify-center">
-                <div className="flex items-center gap-1 bg-black/50 backdrop-blur-md px-2.5 py-1.5 rounded-full border border-white/8">
-                  <button
-                    onClick={() => setIsRotated((r) => !r)}
-                    title="Rotate device"
-                    className="w-7 h-7 rounded-full hover:bg-white/8 flex items-center justify-center text-muted-foreground hover:text-white transition-colors"
-                  >
-                    <RotateCw className="w-3.5 h-3.5" />
+                <div className="flex items-center gap-1 bg-white border-2 border-black px-2.5 py-1.5 rounded-xl">
+                  <button onClick={() => setIsRotated((r) => !r)} title="تدوير الجهاز"
+                    className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center text-black transition-colors">
+                    <RotateCw className="w-4 h-4" />
                   </button>
-                  <button
-                    title="Fullscreen — open in new tab"
-                    onClick={() => window.open(embedUrl.replace('embed=true&', ''), '_blank')}
-                    className="w-7 h-7 rounded-full hover:bg-white/8 flex items-center justify-center text-muted-foreground hover:text-white transition-colors"
-                  >
-                    <Maximize2 className="w-3.5 h-3.5" />
+                  <button onClick={() => window.open(embedUrl.replace('embed=true&', ''), '_blank')} title="ملء الشاشة"
+                    className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center text-black transition-colors">
+                    <Maximize2 className="w-4 h-4" />
                   </button>
-                  <div className="w-px h-4 bg-white/8 mx-0.5" />
-                  <button
-                    onClick={() => { setShowLogcat((s) => !s); if (!showLogcat) setLogEntries([]); }}
-                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
-                      showLogcat ? 'text-emerald-400 bg-emerald-500/10' : 'text-muted-foreground hover:text-white'
-                    }`}
-                  >
-                    <Terminal className="w-3 h-3" />
+                  <div className="w-px h-5 bg-gray-200 mx-0.5" />
+                  <button onClick={() => { setShowLogcat((s) => !s); if (!showLogcat) setLogEntries([]); }}
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${showLogcat ? 'text-green-700 bg-green-50' : 'text-black hover:bg-gray-100'}`}>
+                    <Terminal className="w-3.5 h-3.5" />
                     Logcat
                   </button>
                 </div>
 
-                <button
-                  onClick={() => setShowDeviceSettings((s) => !s)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium border transition-all ${
-                    showDeviceSettings
-                      ? 'bg-primary/10 border-primary/30 text-primary'
-                      : 'bg-black/50 border-white/8 text-muted-foreground hover:text-white hover:border-white/15 backdrop-blur-md'
-                  }`}
-                >
+                <button onClick={() => setShowDeviceSettings((s) => !s)}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border-2 transition-all ${showDeviceSettings ? 'border-black bg-black text-white' : 'border-black bg-white text-black hover:bg-gray-50'}`}>
                   <Monitor className="w-3.5 h-3.5" />
-                  Device Settings
-                  <ChevronDown className={`w-3 h-3 transition-transform ${showDeviceSettings ? 'rotate-180' : ''}`} />
+                  إعدادات الجهاز
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showDeviceSettings ? 'rotate-180' : ''}`} />
                 </button>
               </div>
+
+              {/* Fallback open button */}
+              <a href={directUrl} target="_blank" rel="noopener noreferrer"
+                className="mt-3 flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-black bg-white text-black hover:bg-black hover:text-white transition-colors text-sm font-bold"
+              >
+                <ExternalLink className="w-4 h-4" />
+                تشغيل المحاكي في صفحة مستقلة
+              </a>
 
               {/* Device Settings Dropdown */}
               <AnimatePresence>
                 {showDeviceSettings && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -8, height: 0 }}
-                    animate={{ opacity: 1, y: 0, height: 'auto' }}
-                    exit={{ opacity: 0, y: -8, height: 0 }}
-                    className="mt-3 w-[275px] bg-black/70 backdrop-blur-xl border border-white/8 rounded-2xl overflow-hidden flex-shrink-0"
-                  >
+                  <motion.div initial={{ opacity: 0, y: -8, height: 0 }} animate={{ opacity: 1, y: 0, height: 'auto' }} exit={{ opacity: 0, y: -8, height: 0 }}
+                    className="mt-3 w-[275px] bg-white border-2 border-black rounded-2xl overflow-hidden flex-shrink-0">
                     <div className="p-4 space-y-4">
                       <div>
-                        <label className="text-[10px] font-bold text-white/30 uppercase tracking-widest mb-2 block">Device Model</label>
+                        <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">نوع الجهاز</label>
                         <div className="grid grid-cols-2 gap-1.5">
                           {DEVICES.map((d) => (
-                            <button
-                              key={d.id}
-                              onClick={() => setDevice(d)}
-                              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                                device.id === d.id
-                                  ? 'bg-primary/20 text-primary border border-primary/30'
-                                  : 'bg-white/4 text-white/40 hover:text-white border border-white/5 hover:border-white/10'
-                              }`}
-                            >
+                            <button key={d.id} onClick={() => setDevice(d)}
+                              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all border-2 ${device.id === d.id ? 'border-black bg-black text-white' : 'border-gray-200 text-gray-600 hover:border-black hover:text-black'}`}>
                               {d.label}
                             </button>
                           ))}
                         </div>
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold text-white/30 uppercase tracking-widest mb-2 block">Android OS</label>
+                        <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">إصدار Android</label>
                         <div className="grid grid-cols-4 gap-1.5">
                           {OS_VERSIONS.map((v) => (
-                            <button
-                              key={v.id}
-                              onClick={() => setOsVersion(v)}
-                              className={`px-2 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                                osVersion.id === v.id
-                                  ? 'bg-primary/20 text-primary border border-primary/30'
-                                  : 'bg-white/4 text-white/40 hover:text-white border border-white/5 hover:border-white/10'
-                              }`}
-                            >
+                            <button key={v.id} onClick={() => setOsVersion(v)}
+                              className={`px-2 py-2 rounded-xl text-xs font-bold transition-all border-2 ${osVersion.id === v.id ? 'border-black bg-black text-white' : 'border-gray-200 text-gray-600 hover:border-black hover:text-black'}`}>
                               {v.label.split(' ')[1]}
                             </button>
                           ))}
                         </div>
                       </div>
-                      <div className="pt-1 border-t border-white/5">
-                        <a
-                          href="https://appetize.io"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[11px] text-neon-blue/60 hover:text-neon-blue flex items-center gap-1 transition-colors"
-                        >
-                          <ExternalLink className="w-3 h-3" />
-                          Manage on Appetize.io dashboard
+                      <div className="pt-1 border-t-2 border-gray-100">
+                        <a href="https://appetize.io" target="_blank" rel="noopener noreferrer"
+                          className="text-sm text-gray-500 hover:text-black flex items-center gap-1.5 transition-colors font-medium">
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          إدارة على Appetize.io
                         </a>
                       </div>
                     </div>
@@ -377,54 +284,36 @@ export default function AndroidEmulator({ appState, setAppState, fileName, packa
                 )}
               </AnimatePresence>
 
-              {/* Logcat Console */}
+              {/* Logcat */}
               <AnimatePresence>
                 {showLogcat && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 220 }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="mt-3 w-[275px] bg-[#06060a] border border-white/8 rounded-2xl overflow-hidden flex-shrink-0 flex flex-col"
-                  >
-                    <div className="flex items-center justify-between px-3 py-2 border-b border-white/5 flex-shrink-0">
+                  <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 220 }} exit={{ opacity: 0, height: 0 }}
+                    className="mt-3 w-[275px] bg-gray-900 border-2 border-black rounded-2xl overflow-hidden flex-shrink-0 flex flex-col">
+                    <div className="flex items-center justify-between px-3 py-2 border-b border-gray-700 flex-shrink-0">
                       <div className="flex items-center gap-2">
-                        <Terminal className="w-3 h-3 text-emerald-400" />
-                        <span className="text-[10px] font-mono font-semibold text-white/50">Logcat</span>
-                        {packageName && (
-                          <span className="text-[9px] text-white/20 font-mono truncate max-w-[100px]">{packageName}</span>
-                        )}
+                        <Terminal className="w-3.5 h-3.5 text-green-400" />
+                        <span className="text-xs font-mono font-bold text-gray-300">Logcat</span>
+                        {packageName && <span className="text-[9px] text-gray-500 font-mono truncate max-w-[90px]">{packageName}</span>}
                       </div>
-                      <button
-                        onClick={() => setLogEntries([])}
-                        className="text-[10px] text-white/25 hover:text-white/50 transition-colors flex items-center gap-1"
-                      >
-                        <RefreshCw className="w-2.5 h-2.5" /> Clear
+                      <button onClick={() => setLogEntries([])} className="text-xs text-gray-500 hover:text-gray-300 transition-colors flex items-center gap-1 font-medium">
+                        <RefreshCw className="w-2.5 h-2.5" /> مسح
                       </button>
                     </div>
-                    <div
-                      ref={logRef}
-                      className="flex-1 overflow-y-auto p-2 font-mono text-[9px] space-y-[3px] scrollbar-none"
-                    >
+                    <div ref={logRef} className="flex-1 overflow-y-auto p-2 font-mono text-[9px] space-y-[3px]">
                       {logEntries.map((entry, i) => {
                         const level = entry.match(/^([DIWE])\//)?.[1] ?? 'D';
                         return (
-                          <motion.div
-                            key={i}
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{ duration: 0.15 }}
-                            className="flex gap-1.5 leading-relaxed"
-                          >
-                            <span className={`font-bold flex-shrink-0 w-3 ${levelColor[level] ?? 'text-white/40'}`}>{level}</span>
-                            <span className="text-white/50 break-all">{entry.replace(/^[DIWE]\//, '')}</span>
+                          <motion.div key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-1.5 leading-relaxed">
+                            <span className={`font-bold flex-shrink-0 w-3 ${levelColor[level] ?? 'text-gray-400'}`}>{level}</span>
+                            <span className="text-gray-300 break-all">{entry.replace(/^[DIWE]\//, '')}</span>
                           </motion.div>
                         );
                       })}
                       {logEntries.length === 0 && (
-                        <div className="flex gap-1 pt-0.5">
-                          <div className="w-1 h-1 rounded-full bg-emerald-400/50 animate-bounce" style={{ animationDelay: '0ms' }} />
-                          <div className="w-1 h-1 rounded-full bg-emerald-400/50 animate-bounce" style={{ animationDelay: '100ms' }} />
-                          <div className="w-1 h-1 rounded-full bg-emerald-400/50 animate-bounce" style={{ animationDelay: '200ms' }} />
+                        <div className="flex gap-1 pt-1">
+                          {[0, 100, 200].map((d, i) => (
+                            <div key={i} className="w-1 h-1 rounded-full bg-green-400 animate-bounce" style={{ animationDelay: `${d}ms` }} />
+                          ))}
                         </div>
                       )}
                     </div>

@@ -23,8 +23,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL?.replace(/\/$/, '')}>
-          <div className="min-h-screen bg-background text-foreground dark">
-            <div className="noise-overlay" />
+          <div className="min-h-screen bg-white text-gray-900">
             <Router />
           </div>
         </WouterRouter>

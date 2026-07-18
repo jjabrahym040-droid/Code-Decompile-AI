@@ -1,28 +1,33 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'wouter';
-import { ArrowLeft, TerminalSquare } from 'lucide-react';
+import { ArrowRight, FileCode2, LogOut, User } from 'lucide-react';
 import AiChat from '@/components/workspace/ai-chat';
 import AndroidEmulator from '@/components/workspace/android-emulator';
 import { fileStore } from '@/lib/file-store';
+import { useAuth } from '@/hooks/use-auth';
 import type { ApkMetadata } from '@/lib/apk-parser';
 
 interface FileInfo { name: string; size: number; }
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} ك.ب`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} م.ب`;
+}
 
 export default function WorkspacePage() {
   const [appState, setAppState] = useState<'initial' | 'patching' | 'patched'>('initial');
   const [fileInfo, setFileInfo] = useState<FileInfo | null>(null);
   const [apkFile, setApkFile] = useState<File | null>(null);
   const [parsedMeta, setParsedMeta] = useState<ApkMetadata | null>(null);
+  const { user, isAuthenticated, logout } = useAuth();
 
   useEffect(() => {
-    // In-memory File object (same session, no refresh)
     const f = fileStore.get();
     if (f) {
       setApkFile(f);
       setFileInfo({ name: f.name, size: f.size });
     } else {
-      // Fallback: metadata only (after page refresh)
       try {
         const stored = localStorage.getItem('apk_file');
         if (stored) setFileInfo(JSON.parse(stored));
@@ -30,46 +35,69 @@ export default function WorkspacePage() {
     }
   }, []);
 
+  const displayName = user?.firstName ?? user?.email ?? null;
+
   return (
     <motion.div
+      dir="rtl"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.4 }}
-      className="flex flex-col h-screen w-full overflow-hidden bg-[#050508]"
+      transition={{ duration: 0.3 }}
+      className="flex flex-col h-screen w-full overflow-hidden bg-gray-50"
     >
-      {/* Global top bar */}
-      <div className="h-10 bg-black/40 border-b border-white/[0.06] flex items-center justify-between px-4 flex-shrink-0 z-30 relative backdrop-blur-xl">
-        <div className="flex items-center gap-3">
+      {/* Top bar */}
+      <div className="h-14 bg-white border-b-2 border-black flex items-center justify-between px-5 flex-shrink-0 z-30 relative">
+        <div className="flex items-center gap-4">
           <Link
             href="/"
-            className="flex items-center gap-1.5 text-white/30 hover:text-white transition-colors group"
+            className="flex items-center gap-2 text-black hover:text-gray-600 transition-colors font-bold text-sm group"
           >
-            <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
-            <TerminalSquare className="w-3.5 h-3.5 text-primary/70" />
-            <span className="text-xs font-mono font-bold text-white/60">APK<span className="text-primary/80">ai</span></span>
+            <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+            العودة
           </Link>
 
+          <div className="h-5 w-px bg-gray-200" />
+
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 bg-black rounded-lg flex items-center justify-center">
+              <FileCode2 className="w-4 h-4 text-white" />
+            </div>
+            <span className="font-black text-black text-lg">APK<span className="text-gray-400">ai</span></span>
+          </div>
+
           {fileInfo && (
-            <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-xs">
-              <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-              <span className="font-mono text-primary/90 truncate max-w-[220px]">{fileInfo.name}</span>
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border-2 border-black bg-gray-50 text-sm">
+              <div className="w-2 h-2 rounded-full bg-green-500" />
+              <span className="font-bold text-black font-mono truncate max-w-[200px]">{fileInfo.name}</span>
               {parsedMeta?.packageName && (
-                <span className="text-white/30 font-mono hidden sm:inline">{parsedMeta.packageName}</span>
+                <span className="text-gray-500 font-mono text-xs hidden sm:inline">{parsedMeta.packageName}</span>
               )}
-              <span className="text-white/25 hidden sm:inline">
-                {fileInfo.size >= 1024 * 1024
-                  ? `${(fileInfo.size / 1024 / 1024).toFixed(1)} MB`
-                  : `${(fileInfo.size / 1024).toFixed(0)} KB`}
-              </span>
+              <span className="text-gray-400 text-xs hidden sm:inline font-medium">{formatFileSize(fileInfo.size)}</span>
             </div>
           )}
         </div>
+
+        {isAuthenticated && displayName && (
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 px-3 py-1.5 border-2 border-gray-200 rounded-xl bg-gray-50">
+              <User className="w-4 h-4 text-black" />
+              <span className="font-bold text-sm text-black">{displayName}</span>
+            </div>
+            <button
+              onClick={logout}
+              className="flex items-center gap-1.5 px-3 py-1.5 border-2 border-black rounded-xl bg-white text-black hover:bg-black hover:text-white transition-colors font-bold text-sm"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              خروج
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Split layout */}
       <div className="flex flex-1 overflow-hidden">
-        {/* Left: AI Chat */}
-        <div className="w-1/2 h-full border-r border-white/[0.07] flex flex-col bg-[#0a0a0f]/90 backdrop-blur-xl relative z-10">
+        {/* Right: AI Chat (rtl: right side = first column) */}
+        <div className="w-1/2 h-full border-l-2 border-black flex flex-col bg-white relative z-10">
           <AiChat
             appState={appState}
             setAppState={setAppState}
@@ -79,10 +107,8 @@ export default function WorkspacePage() {
           />
         </div>
 
-        {/* Right: Emulator */}
-        <div className="w-1/2 h-full flex flex-col bg-[#08080c] relative z-10 overflow-hidden">
-          <div className="absolute inset-0 bg-circuit opacity-20 mix-blend-screen" />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] opacity-15 blur-[100px] pointer-events-none rounded-full bg-gradient-to-br from-neon-purple to-neon-blue" />
+        {/* Left: Emulator */}
+        <div className="w-1/2 h-full flex flex-col bg-gray-50 relative z-10 overflow-hidden">
           <AndroidEmulator
             appState={appState}
             setAppState={setAppState}

@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { TerminalSquare, Send, Download, Layers, Network, Loader2, Package, FileCode2, Cpu, ShieldAlert } from 'lucide-react';
+import {
+  FileCode2, Send, Download, Layers, Network, Loader2,
+  Package, Cpu, ShieldAlert, Bot,
+} from 'lucide-react';
 import { parseApk, type ApkMetadata } from '@/lib/apk-parser';
 
 interface Message {
@@ -11,74 +14,69 @@ interface Message {
 
 function formatBytes(b: number): string {
   if (b < 1024) return `${b} B`;
-  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
-  return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} ك.ب`;
+  return `${(b / (1024 * 1024)).toFixed(2)} م.ب`;
 }
 
 function MetadataCard({ meta }: { meta: ApkMetadata }) {
   return (
     <div className="space-y-3">
-      {/* Header */}
-      <div className="flex items-center gap-2 pb-2 border-b border-white/[0.08]">
-        <Package className="w-4 h-4 text-primary" />
-        <span className="text-xs font-semibold text-white/80">APK parsed successfully</span>
-        <span className="ml-auto text-[10px] font-mono text-emerald-400 bg-emerald-400/10 px-1.5 py-0.5 rounded">REAL</span>
+      <div className="flex items-center gap-2 pb-2 border-b-2 border-gray-100">
+        <Package className="w-4 h-4 text-black" />
+        <span className="text-sm font-bold text-black">تم تحليل الملف بنجاح</span>
+        <span className="mr-auto text-xs font-bold text-green-700 bg-green-100 border border-green-300 px-2 py-0.5 rounded-lg">حقيقي</span>
       </div>
 
-      {/* Package name */}
       {meta.packageName ? (
-        <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] px-3 py-2 font-mono text-xs">
-          <span className="text-white/35 text-[10px] block mb-0.5 uppercase tracking-wider">Package name</span>
-          <span className="text-primary/90">{meta.packageName}</span>
+        <div className="rounded-xl border-2 border-black px-4 py-3 font-mono text-sm bg-gray-50">
+          <span className="text-gray-500 text-xs block mb-1 font-bold">اسم الحزمة</span>
+          <span className="text-black font-bold">{meta.packageName}</span>
         </div>
       ) : (
-        <div className="rounded-lg bg-amber-500/[0.06] border border-amber-500/15 px-3 py-2 text-xs text-amber-300/60">
-          Package name not parseable client-side — configure a backend server to extract full manifest.
+        <div className="rounded-xl border-2 border-yellow-400 px-4 py-3 text-sm text-yellow-800 bg-yellow-50 font-medium">
+          تعذّر استخراج اسم الحزمة على جانب العميل — استخدم خادم خلفي للحصول على بيانات كاملة.
         </div>
       )}
 
-      {/* Stats grid */}
       <div className="grid grid-cols-3 gap-2">
         {[
-          { icon: <FileCode2 className="w-3 h-3" />, label: 'File size', value: formatBytes(meta.fileSize) },
-          { icon: <Cpu className="w-3 h-3" />, label: 'DEX files', value: meta.dexFiles.length.toString() },
-          { icon: <Layers className="w-3 h-3" />, label: 'Total entries', value: meta.entryCount.toString() },
+          { icon: <FileCode2 className="w-4 h-4" />, label: 'الحجم', value: formatBytes(meta.fileSize) },
+          { icon: <Cpu className="w-4 h-4" />, label: 'ملفات DEX', value: meta.dexFiles.length.toString() },
+          { icon: <Layers className="w-4 h-4" />, label: 'إجمالي الملفات', value: meta.entryCount.toString() },
         ].map((s) => (
-          <div key={s.label} className="rounded-lg bg-white/[0.03] border border-white/[0.06] px-2.5 py-2 text-center">
-            <div className="text-white/25 flex justify-center mb-1">{s.icon}</div>
-            <div className="text-sm font-bold text-white/80 font-mono">{s.value}</div>
-            <div className="text-[9px] text-white/25 uppercase tracking-wider mt-0.5">{s.label}</div>
+          <div key={s.label} className="rounded-xl border-2 border-black px-3 py-3 text-center bg-white">
+            <div className="text-black flex justify-center mb-1.5">{s.icon}</div>
+            <div className="text-base font-black text-black font-mono">{s.value}</div>
+            <div className="text-xs text-gray-500 font-bold mt-0.5">{s.label}</div>
           </div>
         ))}
       </div>
 
-      {/* Native libs */}
       {meta.soFiles.length > 0 && (
-        <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] px-3 py-2">
-          <span className="text-[10px] text-white/30 uppercase tracking-wider block mb-1.5">Native libs (.so)</span>
+        <div className="rounded-xl border-2 border-black px-4 py-3 bg-white">
+          <span className="text-xs text-gray-500 font-bold block mb-2">مكتبات أصلية (.so)</span>
           <div className="flex flex-wrap gap-1.5">
             {meta.soFiles.slice(0, 8).map((f) => (
-              <span key={f} className="font-mono text-[9px] bg-white/[0.04] border border-white/[0.06] px-1.5 py-0.5 rounded text-white/50 truncate max-w-[120px]">
+              <span key={f} className="font-mono text-xs border-2 border-gray-300 px-2 py-0.5 rounded-lg text-gray-700 font-medium">
                 {f.split('/').pop()}
               </span>
             ))}
             {meta.soFiles.length > 8 && (
-              <span className="text-[9px] text-white/25">+{meta.soFiles.length - 8} more</span>
+              <span className="text-xs text-gray-400 font-medium">+{meta.soFiles.length - 8} أخرى</span>
             )}
           </div>
         </div>
       )}
 
-      {/* Permissions */}
       {meta.permissions.length > 0 && (
-        <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] px-3 py-2">
-          <div className="flex items-center gap-1.5 mb-1.5">
-            <ShieldAlert className="w-3 h-3 text-amber-400" />
-            <span className="text-[10px] text-white/30 uppercase tracking-wider">Detected permissions</span>
+        <div className="rounded-xl border-2 border-yellow-400 px-4 py-3 bg-yellow-50">
+          <div className="flex items-center gap-2 mb-2">
+            <ShieldAlert className="w-4 h-4 text-yellow-700" />
+            <span className="text-xs text-yellow-800 font-bold">الصلاحيات المكتشفة</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {meta.permissions.slice(0, 10).map((p) => (
-              <span key={p} className="font-mono text-[9px] bg-amber-500/[0.06] border border-amber-500/15 px-1.5 py-0.5 rounded text-amber-300/60 truncate max-w-[200px]">
+              <span key={p} className="font-mono text-xs border border-yellow-400 bg-white px-2 py-0.5 rounded-lg text-yellow-800 font-medium">
                 {p.replace('android.permission.', '')}
               </span>
             ))}
@@ -86,9 +84,7 @@ function MetadataCard({ meta }: { meta: ApkMetadata }) {
         </div>
       )}
 
-      <p className="text-[11px] text-white/40 leading-relaxed">
-        What would you like to analyze or modify?
-      </p>
+      <p className="text-sm text-gray-500 font-medium">ماذا تريد أن تحلل أو تعدّل في هذا التطبيق؟</p>
     </div>
   );
 }
@@ -110,64 +106,44 @@ export default function AiChat({ appState, setAppState, fileName, apkFile, onMet
   const parsedRef = useRef(false);
 
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, isTyping, isParsing]);
 
   useEffect(() => {
     if (parsedRef.current) return;
-
     if (apkFile) {
-      // Parse real APK
       parsedRef.current = true;
       setIsParsing(true);
-      setMessages([{
-        id: 'parse-init',
-        role: 'system',
-        content: `Parsing ${apkFile.name} (${formatBytes(apkFile.size)})…`,
-      }]);
+      setMessages([{ id: 'parse-init', role: 'system', content: `جارٍ تحليل ${apkFile.name} (${formatBytes(apkFile.size)})…` }]);
       parseApk(apkFile).then((meta) => {
         setIsParsing(false);
         onMetaParsed?.(meta);
-        setMessages([{
-          id: 'parse-result',
-          role: 'system',
-          content: <MetadataCard meta={meta} />,
-        }]);
+        setMessages([{ id: 'parse-result', role: 'system', content: <MetadataCard meta={meta} /> }]);
       });
     } else if (fileName) {
-      // File metadata from localStorage (page was refreshed) — no binary to parse
       parsedRef.current = true;
       setMessages([{
-        id: 'meta-fallback',
-        role: 'system',
+        id: 'meta-fallback', role: 'system',
         content: (
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <FileCode2 className="w-4 h-4 text-primary/70" />
-              <span className="text-xs font-semibold text-white/70">{fileName}</span>
+              <FileCode2 className="w-4 h-4 text-black" />
+              <span className="text-sm font-bold text-black">{fileName}</span>
             </div>
-            <p className="text-[11px] text-white/35 leading-relaxed">
-              File metadata loaded from session. Full parsing is available when you upload directly — refresh and re-upload your APK for complete analysis.
+            <p className="text-sm text-gray-500 font-medium">
+              تم تحميل بيانات الجلسة. أعد رفع الملف للحصول على تحليل كامل.
             </p>
           </div>
         ),
       }]);
     } else {
-      // No file
-      setMessages([{
-        id: 'no-file',
-        role: 'system',
-        content: 'No APK loaded. Upload a file on the landing page to begin analysis.',
-      }]);
+      setMessages([{ id: 'no-file', role: 'system', content: 'لم يتم تحميل أي ملف APK. ارفع ملفاً من الصفحة الرئيسية لبدء التحليل.' }]);
     }
   }, [apkFile, fileName, onMetaParsed]);
 
   const handleSend = () => {
     if (!inputValue.trim()) return;
-    const newMsg: Message = { id: Date.now().toString(), role: 'user', content: inputValue };
-    setMessages((prev) => [...prev, newMsg]);
+    setMessages((prev) => [...prev, { id: Date.now().toString(), role: 'user', content: inputValue }]);
     setInputValue('');
     setIsTyping(true);
     setTimeout(() => {
@@ -175,61 +151,58 @@ export default function AiChat({ appState, setAppState, fileName, apkFile, onMet
       setMessages((prev) => [...prev, {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: 'AI response requires an OpenAI key — configure it via the API Config panel in the top bar.',
+        content: 'يتطلب مساعد الذكاء الاصطناعي مفتاح OpenAI — يمكن إضافته من إعدادات الخادم.',
       }]);
     }, 1200);
   };
 
   return (
-    <div className="flex flex-col h-full">
+    <div dir="rtl" className="flex flex-col h-full bg-white">
       {/* Header */}
-      <div className="h-14 border-b border-white/10 flex items-center px-6 justify-between bg-black/20 flex-shrink-0">
+      <div className="h-14 border-b-2 border-black flex items-center px-5 justify-between bg-gray-50 flex-shrink-0">
         <div className="flex items-center gap-3">
-          <TerminalSquare className="w-5 h-5 text-primary" />
-          <span className="font-medium text-sm text-white/90">AI Assistant</span>
+          <Bot className="w-5 h-5 text-black" />
+          <span className="font-black text-black text-base">مساعد الذكاء الاصطناعي</span>
           {fileName && (
-            <span className="hidden md:block text-[11px] font-mono text-white/25 truncate max-w-[180px]">{fileName}</span>
+            <span className="hidden md:block text-xs font-mono text-gray-400 truncate max-w-[160px]">{fileName}</span>
           )}
         </div>
         <div className="flex items-center gap-2">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10b981] opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-[#10b981]" />
-          </span>
-          <span className="text-xs text-muted-foreground font-mono">ONLINE</span>
+          <div className="w-2.5 h-2.5 rounded-full bg-green-500" />
+          <span className="text-sm font-bold text-gray-600">متصل</span>
         </div>
       </div>
 
       {/* Messages */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 flex flex-col gap-6">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto p-5 flex flex-col gap-5">
         <AnimatePresence initial={false}>
           {messages.map((msg) => (
             <motion.div
               key={msg.id}
-              initial={{ opacity: 0, y: 10, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.3 }}
-              className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25 }}
+              className={`flex flex-col ${msg.role === 'user' ? 'items-start' : 'items-end'}`}
             >
               {msg.role === 'system' && (
-                <div className="w-full flex items-center gap-3 my-2">
-                  <div className="h-[1px] flex-1 bg-white/10" />
-                  <span className="text-[10px] font-mono text-muted-foreground px-2 py-1 rounded bg-white/5 border border-white/10 uppercase tracking-wider">System</span>
-                  <div className="h-[1px] flex-1 bg-white/10" />
+                <div className="w-full flex items-center gap-3 my-1">
+                  <div className="h-px flex-1 bg-gray-200" />
+                  <span className="text-xs font-bold text-gray-400 px-2 py-0.5 rounded-lg border border-gray-200 bg-gray-50">نظام</span>
+                  <div className="h-px flex-1 bg-gray-200" />
                 </div>
               )}
               <div className={`
-                max-w-[90%] rounded-2xl px-5 py-3.5 text-sm leading-relaxed
+                max-w-[92%] rounded-2xl px-5 py-4 text-sm leading-relaxed font-medium
                 ${msg.role === 'user'
-                  ? 'bg-primary text-white rounded-br-sm shadow-[0_0_15px_rgba(124,58,237,0.2)]'
+                  ? 'bg-black text-white rounded-bl-sm'
                   : msg.role === 'system'
-                    ? 'bg-white/[0.03] border border-white/[0.08] text-white/70 w-full'
-                    : 'bg-[#151520] border border-white/10 text-white/90 rounded-bl-sm'}
+                    ? 'border-2 border-gray-200 text-gray-700 w-full bg-gray-50 rounded-2xl'
+                    : 'border-2 border-black text-black bg-white rounded-br-sm'}
               `}>
                 {msg.role === 'assistant' && (
-                  <div className="flex items-center gap-2 mb-2 pb-2 border-b border-white/5">
-                    <TerminalSquare className="w-3.5 h-3.5 text-primary" />
-                    <span className="text-xs font-medium text-white/60">AI Assistant</span>
+                  <div className="flex items-center gap-2 mb-2 pb-2 border-b border-gray-100">
+                    <Bot className="w-4 h-4 text-black" />
+                    <span className="text-sm font-black text-black">مساعد الذكاء الاصطناعي</span>
                   </div>
                 )}
                 {msg.content}
@@ -238,67 +211,58 @@ export default function AiChat({ appState, setAppState, fileName, apkFile, onMet
           ))}
 
           {isParsing && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="flex items-center gap-3 text-sm text-white/40"
+            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+              className="flex items-center gap-3 text-sm text-gray-500 font-medium"
             >
-              <Loader2 className="w-4 h-4 animate-spin text-primary" />
-              Parsing APK structure…
+              <Loader2 className="w-4 h-4 animate-spin text-black" />
+              جارٍ تحليل هيكل ملف APK…
             </motion.div>
           )}
 
           {isTyping && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="flex items-start"
-            >
-              <div className="bg-[#151520] border border-white/10 rounded-2xl rounded-bl-sm px-4 py-4 flex gap-1">
-                <div className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: '0ms' }} />
-                <div className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: '150ms' }} />
-                <div className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: '300ms' }} />
+            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex items-start">
+              <div className="border-2 border-black rounded-2xl rounded-br-sm px-4 py-4 flex gap-1.5 bg-white">
+                {[0, 150, 300].map((d, i) => (
+                  <div key={i} className="w-2 h-2 rounded-full bg-black animate-bounce" style={{ animationDelay: `${d}ms` }} />
+                ))}
               </div>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
 
-      {/* Input Area */}
-      <div className="p-4 bg-black/40 border-t border-white/10 backdrop-blur-xl flex-shrink-0">
-        <div className="flex gap-2 mb-3 px-2 overflow-x-auto">
-          {[
-            { icon: <Layers className="w-3.5 h-3.5" />, label: 'Decompile' },
-            { icon: <TerminalSquare className="w-3.5 h-3.5" />, label: 'Patch' },
-            { icon: <Download className="w-3.5 h-3.5" />, label: 'Export APK' },
-            { icon: <Network className="w-3.5 h-3.5" />, label: 'Network Map' },
-          ].map((tool, i) => (
-            <button
-              key={i}
-              className="whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white/5 hover:bg-white/10 border border-white/5 hover:border-white/10 transition-colors text-xs font-medium text-muted-foreground hover:text-white"
-            >
-              {tool.icon}
-              {tool.label}
-            </button>
-          ))}
-        </div>
+      {/* Quick Actions */}
+      <div className="px-4 pt-3 pb-2 flex gap-2 overflow-x-auto border-t-2 border-gray-100 bg-gray-50">
+        {[
+          { icon: <Layers className="w-3.5 h-3.5" />, label: 'فك الضغط' },
+          { icon: <FileCode2 className="w-3.5 h-3.5" />, label: 'تعديل' },
+          { icon: <Download className="w-3.5 h-3.5" />, label: 'تصدير APK' },
+          { icon: <Network className="w-3.5 h-3.5" />, label: 'خريطة الشبكة' },
+        ].map((tool, i) => (
+          <button key={i} className="whitespace-nowrap flex items-center gap-1.5 px-3 py-2 rounded-xl border-2 border-black bg-white hover:bg-black hover:text-white transition-colors text-xs font-bold text-black flex-shrink-0">
+            {tool.icon}
+            {tool.label}
+          </button>
+        ))}
+      </div>
 
-        <div className="relative flex items-center">
-          <div className="absolute left-4 w-2 h-2 rounded-full bg-primary" />
+      {/* Input */}
+      <div className="p-4 bg-white border-t-2 border-black flex-shrink-0">
+        <div className="flex gap-2">
           <input
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-            placeholder="Enter modification command…"
-            className="w-full bg-[#0a0a0f] border border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 rounded-xl pl-10 pr-12 py-4 text-sm text-white font-mono placeholder:text-muted-foreground/40 outline-none transition-all"
+            placeholder="أدخل أمر التحليل أو التعديل…"
+            className="flex-1 border-2 border-black rounded-xl px-4 py-3 text-sm font-medium text-black placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-black focus:ring-offset-1 bg-white"
           />
           <button
             onClick={handleSend}
             disabled={!inputValue.trim()}
-            className="absolute right-3 w-8 h-8 rounded-lg bg-primary/20 text-primary hover:bg-primary hover:text-white flex items-center justify-center transition-colors disabled:opacity-50"
+            className="px-4 py-3 rounded-xl bg-black text-white hover:bg-gray-800 flex items-center justify-center transition-colors disabled:opacity-40 border-2 border-black"
           >
-            <Send className="w-4 h-4 ml-0.5" />
+            <Send className="w-4 h-4 rotate-180" />
           </button>
         </div>
       </div>
